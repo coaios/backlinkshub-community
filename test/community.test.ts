@@ -27,7 +27,8 @@ describe("community edition", () => {
     const rootHtml = await root.text();
     assert.match(rootHtml, /Community Edition/);
     assert.match(rootHtml, /\/mcp/);
-    assert.doesNotMatch(rootHtml, /backlinkshub\.io/);
+    assert.match(rootHtml, /href="https:\/\/github\.com\/coaios\/backlinkshub-community\/"/);
+    assert.doesNotMatch(rootHtml, /href="https:\/\/backlinkshub\.io"/);
     assert.doesNotMatch(rootHtml, /href="\/pricing"/);
 
     const zhRoot = await fetch(`${server.url}/zh`);

@@ -49,12 +49,13 @@ export const en = {
 
   "nav.home": "Home",
   "nav.breadcrumb": "Breadcrumb",
+  "github.community": "Community Edition on GitHub",
 
   "product.pricing.link": "Compare plans",
   "nav.sop": "Playbooks",
 
   "auth.hosted.title": "Create your free organization",
-  "auth.hosted.lede": "Start free with 1 workspace, 1,000 own resources, up to 3 members, and full remote MCP access. Upgrade anytime in billing.",
+  "auth.hosted.lede": "Start free with 1 workspace, 1,000 own resources, 1,000 monthly submissions, and full remote MCP access. Upgrade anytime in billing.",
   "pricing.selected": "Selected plan · {plan}",
 
 
@@ -274,7 +275,7 @@ export const en = {
   "settings.nav.billing": "Billing",
   "settings.plan": "Plan",
   "settings.usage": "Usage",
-  "settings.usage.value": "{workspaces}/{maxWorkspaces} workspaces · {members}/{maxMembers} members · {resources}/{maxResources} resources",
+  "settings.usage.value": "{workspaces}/{maxWorkspaces} workspaces · {members}/{maxMembers} members · {resources}/{maxResources} resources · {submissions}/{maxSubmissions} submissions this month",
   "settings.workspace": "Workspace",
   "settings.workspace.none": "None selected",
   "settings.language": "Language",
@@ -360,19 +361,14 @@ export const en = {
   "settings.billing.adapter": "Adapter",
   "settings.billing.customerId": "Customer id",
   "settings.billing.live": "Live payment keys were ignored. Billing is local (fake). This phase does not accept live keys.",
-  "settings.billing.stripe":
-    "Billing adapter: Stripe test. Card numbers stay on Stripe Checkout and the Billing Portal. Production payments are not live.",
-  "settings.billing.waffo":
-    "Billing adapter: Waffo test. Payment details stay on Waffo's hosted checkout. Production payments are not live.",
-  "settings.billing.payWith": "Pay with {provider}",
+  "settings.billing.waffo": "Primary provider Waffo: payment details stay on Waffo's hosted checkout.",
   "settings.billing.local":
     "Billing adapter: local (fake). No payment provider is connected. Plan changes are stored in this database.",
-  "settings.billing.upgradePro": "Upgrade to Pro · $49",
-  "settings.billing.upgradeTeam": "Upgrade to Team · $149",
-  "settings.billing.downgradePro": "Switch to Pro · $49",
+  "settings.billing.upgradePro": "Upgrade to Pro · $19",
+  "settings.billing.upgradeTeam": "Upgrade to Team · $59",
+  "settings.billing.downgradePro": "Switch to Pro · $19",
   "settings.billing.cancelPlan": "Cancel subscription (switch to Free)",
   "settings.billing.portal": "Open billing portal",
-  "settings.billing.portalNote": "Use the portal to change plan or payment method. The local plan updates when Stripe sends the webhook.",
   "settings.billing.waffoPortalNote": "Use the portal to change plan or payment method. The local plan updates when Waffo sends the webhook.",
   "settings.billing.plan": "Plan",
   "settings.billing.update": "Update plan",

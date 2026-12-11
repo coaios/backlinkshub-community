@@ -1,4 +1,4 @@
-export type Capacity = "workspaces" | "members" | "resources";
+export type Capacity = "workspaces" | "members" | "resources" | "submissions";
 
 export interface EntitlementPolicy {
   provisionCustomer(customerId: string, createdAt: string): Promise<void>;

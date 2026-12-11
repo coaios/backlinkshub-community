@@ -2,10 +2,23 @@ import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import { describe, it } from "node:test";
 import { createHub } from "../src/boot.js";
+import type { Db } from "../src/db/types.js";
 import { migrate } from "../src/db/migrate.js";
 import { MIGRATIONS } from "../src/db/schema.js";
 import { openSqlite } from "../src/db/sqlite.js";
 import { userActor } from "../src/domain/service.js";
+
+/** Writes a submission the way code before migration 023 did, so the quota check does not run on the legacy schema. */
+async function insertLegacyDraft(db: Db, input: { workspaceId: string; campaignId: string; productId: string; resourceId: string }): Promise<string> {
+  const id = randomUUID();
+  const stamp = new Date().toISOString();
+  await db.run(
+    `INSERT INTO submissions (id, workspace_id, campaign_id, product_id, resource_id, account_id, status, live_url, content, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, NULL, 'draft', '', '', ?, ?)`,
+    [id, input.workspaceId, input.campaignId, input.productId, input.resourceId, stamp, stamp],
+  );
+  return id;
+}
 
 describe("schema migrations", () => {
   it("adds resource and read-only token migrations without losing existing records", async () => {
@@ -63,7 +76,7 @@ describe("schema migrations", () => {
          VALUES (?, ?, ?, ?, 'Existing', 'draft', ?, ?)`,
         [campaignId, workspace.id, product.id, strategy.id, createdAt, createdAt],
       );
-      await hub.draftSubmission(actor, workspace.id, { campaignId, resourceId: resource.id });
+      await insertLegacyDraft(db, { workspaceId: workspace.id, campaignId, productId: product.id, resourceId: resource.id });
 
       await migrate(db);
       const migratedToken = await hub.actorFromApiToken(oldTokenValue);
@@ -129,8 +142,8 @@ describe("schema migrations", () => {
       const product = await hub.createProduct(actor, workspace.id, { name: "Widget" });
       const strategy = await hub.createStrategy(actor, workspace.id, { name: "Manual", budget: "low", followPreference: "any" });
       const campaign = await hub.createCampaign(actor, workspace.id, { name: "Legacy", productId: product.id, strategyId: strategy.id });
-      const draft = await hub.draftSubmission(actor, workspace.id, { campaignId: campaign.id, resourceId: resource.id });
-      await db.run(`UPDATE submissions SET status = 'pending_approval' WHERE id = ?`, [draft.id]);
+      const draftId = await insertLegacyDraft(db, { workspaceId: workspace.id, campaignId: campaign.id, productId: product.id, resourceId: resource.id });
+      await db.run(`UPDATE submissions SET status = 'pending_approval' WHERE id = ?`, [draftId]);
       const now = new Date().toISOString();
       await db.run(
         `INSERT INTO jobs (id, customer_id, workspace_id, kind, status, run_at, payload, last_error, created_at, finished_at)

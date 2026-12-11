@@ -1,4 +1,5 @@
 import { createUi, LOCALE_SPEC, LOCALES, localizedHref, localizeMessage, type Locale } from "../i18n/index.js";
+import { COMMUNITY_EDITION_URL, GITHUB_ICON_SVG, SITE_ICON_HREF } from "./brand.js";
 import { esc } from "./escape.js";
 
 export function communityHomePage(
@@ -17,6 +18,7 @@ export function communityHomePage(
   const primaryCta = options.signedIn
     ? `<a class="btn" href="/app">${esc(ui.t("nav.openApp"))}</a>`
     : `<a class="btn" href="${esc(localizedHref(locale, "/signup"))}">${esc(zh ? "创建管理员账号" : "Create owner account")}</a><a class="btn secondary" href="${esc(localizedHref(locale, "/login"))}">${esc(ui.t("nav.signin"))}</a>`;
+  const githubIcon = `<a class="icon-link" href="${esc(COMMUNITY_EDITION_URL)}" rel="noopener" aria-label="${esc(ui.t("github.community"))}" title="${esc(ui.t("github.community"))}">${GITHUB_ICON_SVG}</a>`;
 
   const copy = zh
     ? {
@@ -79,6 +81,7 @@ export function communityHomePage(
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
+  <link rel="icon" href="${SITE_ICON_HREF}">
   <title>${esc(copy.title)}</title>
   <style>${COMMUNITY_AUTH_CSS}${COMMUNITY_HOME_CSS}</style>
 </head>
@@ -87,6 +90,7 @@ export function communityHomePage(
     <span class="brand">Backlinks Hub</span>
     <div class="header-right">
       <nav class="lang" aria-label="${esc(ui.t("nav.language"))}">${languages}</nav>
+      ${githubIcon}
       ${options.signedIn ? `<a class="btn sm" href="/app">${esc(ui.t("nav.openApp"))}</a>` : `<a href="${esc(localizedHref(locale, "/login"))}">${esc(ui.t("nav.signin"))}</a>`}
     </div>
   </header>
@@ -115,6 +119,9 @@ export function communityHomePage(
       <p class="muted">${esc(copy.stdioNote)}</p>
     </section>
   </main>
+  <footer class="home-footer">
+    <nav aria-label="${esc(ui.t("nav.footer"))}">${githubIcon}</nav>
+  </footer>
 </body>
 </html>`;
 }
@@ -145,6 +152,7 @@ export function communityAuthPage(
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
+  <link rel="icon" href="${SITE_ICON_HREF}">
   <title>${esc(title)} · Backlinks Hub</title>
   <style>${COMMUNITY_AUTH_CSS}</style>
 </head>
@@ -231,6 +239,12 @@ const COMMUNITY_HOME_CSS = `
 .home-header, .home-main { width: min(960px, calc(100% - 32px)); margin-inline: auto; }
 .home-header { display: flex; align-items: center; justify-content: space-between; padding: 18px 0; border-bottom: 1px solid #e2e8f0; gap: 16px; }
 .header-right { display: flex; align-items: center; gap: 16px; }
+.icon-link { display: inline-flex; color: #334155; }
+.icon-link:hover { color: #0f172a; }
+.icon-link svg { width: 20px; height: 20px; }
+.home-footer { width: min(960px, calc(100% - 32px)); margin: 0 auto; padding: 18px 0 40px; border-top: 1px solid #e2e8f0; }
+.home-footer nav { display: flex; justify-content: flex-end; align-items: center; gap: 16px; font-size: 0.88rem; }
+.home-footer a { color: #334155; }
 .home-main { padding: 36px 0 64px; display: grid; gap: 36px; }
 .hero-box { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 32px; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05); }
 .hero-box h1 { font-size: clamp(1.6rem, 3vw, 2.2rem); line-height: 1.25; }

@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import type { BillingRuntime, ProviderEvent } from "../domain/billing-types.js";
+import type { BillingRuntime, ProviderEvent, WaffoEnvironment } from "../domain/billing-types.js";
 import { buildMcpServer } from "../mcp.js";
 import { HubError } from "../domain/errors.js";
 import { Hub, userActor, type SessionAuth } from "../domain/service.js";
@@ -55,8 +55,8 @@ export interface BillingPlugin {
   verifyStripeSignature(raw: string, header: string | undefined, secret: string): boolean;
   parseStripeEvent(raw: string): ProviderEvent;
   isStripeHostedUrl(url: string): boolean;
-  verifyWaffoSignature(raw: string, header: string | undefined): boolean;
-  parseWaffoEvent(raw: string, expectedStoreId: string): ProviderEvent;
+  verifyWaffoSignature(raw: string, header: string | undefined, environment: WaffoEnvironment): boolean;
+  parseWaffoEvent(raw: string, expectedStoreId: string, environment: WaffoEnvironment): ProviderEvent;
   isWaffoHostedUrl(url: string): boolean;
 }
 
@@ -981,14 +981,14 @@ async function handleWaffoWebhook(hub: Hub, req: IncomingMessage, res: ServerRes
   const raw = await readRaw(req);
   const runtime = hub.billingRuntime.waffo;
   if (!runtime) {
-    throw new HubError("billing_local", "Waffo webhooks are ignored because Waffo test keys are not configured.", 400);
+    throw new HubError("billing_local", "Waffo webhooks are ignored because Waffo keys are not configured.", 400);
   }
   const header = req.headers["x-waffo-signature"];
   const signature = Array.isArray(header) ? header[0] : header;
-  if (!billingPlugin.verifyWaffoSignature(raw, signature)) {
+  if (!billingPlugin.verifyWaffoSignature(raw, signature, runtime.environment)) {
     throw new HubError("invalid_signature", "Webhook signature was rejected", 400);
   }
-  const event = billingPlugin.parseWaffoEvent(raw, runtime.storeId);
+  const event = billingPlugin.parseWaffoEvent(raw, runtime.storeId, runtime.environment);
   const result = await hub.applyWaffoEvent(event);
   json(res, 200, { received: true, ...result });
 }

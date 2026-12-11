@@ -202,16 +202,32 @@ function optionalPaidCurrency(value: unknown): string | null | undefined {
  * Receipt rules from the agent workbench: a submission needs the directory's receipt before it counts as submitted,
  * a live page before it counts as live, and a blocked record must say where the work stopped.
  */
-function checkSubmissionFacts(status: string, facts: SubmissionFacts): void {
+function submissionFactError(status: string, facts: SubmissionFacts): string | null {
   if (status === "submitted" && !facts.evidenceUrl) {
-    throw new HubError("validation", "A submitted record needs evidenceUrl, the directory's receipt. Without a receipt, record pending_check.");
+    return "A submitted record needs evidenceUrl, the directory's receipt. Without a receipt, record pending_check.";
   }
   if (status === "live" && !facts.liveUrl) {
-    throw new HubError("validation", "A live record needs liveUrl, an accessible page that links to the product.");
+    return "A live record needs liveUrl, an accessible page that links to the product.";
   }
   if (status === "blocked" && !facts.content.trim()) {
-    throw new HubError("validation", "A blocked record needs content: the blocker and the resume point.");
+    return "A blocked record needs content: the blocker and the resume point.";
   }
+  return null;
+}
+
+/**
+ * Records saved before these rules may lack their proof. They stay editable while their status is unchanged, but
+ * entering a status without its proof, or clearing an existing proof, is still rejected.
+ */
+function checkSubmissionFacts(
+  status: string,
+  facts: SubmissionFacts,
+  previous?: SubmissionFacts & { status: string },
+): void {
+  const error = submissionFactError(status, facts);
+  if (!error) return;
+  if (previous && previous.status === status && submissionFactError(status, previous)) return;
+  throw new HubError("validation", error);
 }
 
 export interface ResourceWriteFields {
@@ -564,18 +580,19 @@ export class Hub {
 
   async billingOverview(actor: Actor, customerId: string): Promise<BillingOverview> {
     await this.mustCustomerRead(actor, customerId);
-    const [planRow, workspaces, members, resources, billing, invoices] = await Promise.all([
+    const [planRow, workspaces, members, resources, submissionsThisMonth, billing, invoices] = await Promise.all([
       this.planContext(customerId),
       this.count(`SELECT COUNT(*) AS n FROM workspaces WHERE customer_id = ?`, [customerId]),
       this.memberCount(customerId),
       this.count(`SELECT COUNT(*) AS n FROM resources WHERE customer_id = ?`, [customerId]),
+      this.submissionsThisMonth(customerId),
       this.db.get<SqlRow>(`SELECT * FROM billing_customers WHERE customer_id = ?`, [customerId]),
       this.db.all<SqlRow>(
         `SELECT * FROM invoices WHERE customer_id = ? ORDER BY issued_at DESC`,
         [customerId],
       ),
     ]);
-    const usage = { workspaces, members, resources };
+    const usage = { workspaces, members, resources, submissionsThisMonth };
     return {
       plan: planRow.plan,
       subscription: {
@@ -1617,10 +1634,10 @@ export class Hub {
         return String(existing.id);
       }
       const id = randomUUID();
+      await this.ensureSubmissionCapacity(workspace.customer_id);
       await this.db.run(
-        `INSERT INTO submissions (
-          id, workspace_id, campaign_id, product_id, resource_id, account_id, status, live_url, content, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, 'draft', '', ?, ?, ?)`,
+          `INSERT INTO submissions (id, workspace_id, campaign_id, product_id, resource_id, account_id, status, live_url, content, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, 'draft', '', ?, ?, ?)`,
         [id, workspaceId, campaign.id, campaign.productId, resourceId, accountId, content, stamp, stamp],
       );
       await this.saveLinkObservations(id, input);
@@ -1649,7 +1666,7 @@ export class Hub {
       paidCurrency: current.paidCurrency,
       paidAt: current.paidAt,
     });
-    checkSubmissionFacts(nextStatus, { liveUrl, evidenceUrl, content });
+    checkSubmissionFacts(nextStatus, { liveUrl, evidenceUrl, content }, current);
     const workspace = await this.workspaceRow(workspaceId);
     await this.db.transaction(async () => {
       await this.ensureWritesOpen(workspace.customer_id);
@@ -1696,7 +1713,18 @@ export class Hub {
       const mergedLiveUrl = liveUrl ?? (existing ? String(existing.live_url ?? "") : "");
       const mergedEvidenceUrl = evidenceUrl ?? (existing ? String(existing.evidence_url ?? "") : "");
       const mergedContent = input.content === undefined && existing ? String(existing.content ?? "") : content;
-      checkSubmissionFacts(status, { liveUrl: mergedLiveUrl, evidenceUrl: mergedEvidenceUrl, content: mergedContent });
+      checkSubmissionFacts(
+        status,
+        { liveUrl: mergedLiveUrl, evidenceUrl: mergedEvidenceUrl, content: mergedContent },
+        existing
+          ? {
+              status: String(existing.status),
+              liveUrl: String(existing.live_url ?? ""),
+              evidenceUrl: String(existing.evidence_url ?? ""),
+              content: String(existing.content ?? ""),
+            }
+          : undefined,
+      );
       const paidDetail = resolvePaidDetail(input, paid, {
         paidAmount: existing?.paid_amount == null ? null : String(existing.paid_amount),
         paidCurrency: existing?.paid_currency == null ? null : String(existing.paid_currency),
@@ -1721,6 +1749,7 @@ export class Hub {
           ],
         );
       } else {
+        await this.ensureSubmissionCapacity(workspace.customer_id);
         await this.db.run(
           `INSERT INTO submissions (
             id, workspace_id, campaign_id, product_id, resource_id, account_id, status, live_url, evidence_url, submitted_at, content, paid, paid_amount, paid_currency, paid_at, created_at, updated_at
@@ -2549,6 +2578,23 @@ export class Hub {
     await this.entitlements.assertCapacity(customerId, "members", count);
   }
 
+  /** Counts submission records created in the current UTC calendar month; updating existing records is not counted. */
+  private async submissionsThisMonth(customerId: string): Promise<number> {
+    const now = new Date();
+    const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
+    return this.count(
+      `SELECT COUNT(*) AS n FROM submissions s JOIN workspaces w ON w.id = s.workspace_id
+       WHERE w.customer_id = ? AND s.created_at >= ?`,
+      [customerId, monthStart],
+    );
+  }
+
+  private async ensureSubmissionCapacity(customerId: string): Promise<void> {
+    await this.lockCustomer(customerId);
+    const count = await this.submissionsThisMonth(customerId);
+    await this.entitlements.assertCapacity(customerId, "submissions", count);
+  }
+
   /**
    * Serialize capacity checks per customer across Postgres connections. Each count-then-insert
    * runs inside a transaction, so the row lock is held until commit. SQLite serializes writers already.
@@ -2624,7 +2670,7 @@ export class Hub {
   }> {
     const row = await this.db.get<SqlRow>(
       `SELECT s.id AS subscription_id, s.status, s.grace_until, s.past_due_since, s.current_period_end,
-              p.code, p.name, p.currency, p.price_cents, p.max_workspaces, p.max_members, p.max_resources
+              p.code, p.name, p.currency, p.price_cents, p.max_workspaces, p.max_members, p.max_resources, p.max_submissions_per_month
        FROM subscriptions s JOIN plans p ON p.code = s.plan_code WHERE s.customer_id = ?`,
       [customerId],
     );

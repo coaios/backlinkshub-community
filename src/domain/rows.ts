@@ -253,5 +253,6 @@ export function mapPlan(row: SqlRow): Plan {
     maxWorkspaces: num(row.max_workspaces),
     maxMembers: num(row.max_members),
     maxResources: num(row.max_resources),
+    maxSubmissionsPerMonth: num(row.max_submissions_per_month),
   };
 }

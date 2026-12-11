@@ -495,8 +495,8 @@ export const SCHEMA_STATEMENTS: readonly string[] = [
 
   `INSERT INTO plans (code, name, currency, price_cents, max_workspaces, max_members, max_resources) VALUES
     ('free', 'Free', 'USD', 0, 1, 3, 50),
-    ('pro', 'Pro', 'USD', 4900, 5, 15, 1000),
-    ('team', 'Team', 'USD', 14900, 30, 100, 10000)`,
+    ('pro', 'Pro', 'USD', 1900, 5, 15, 1000),
+    ('team', 'Team', 'USD', 5900, 30, 100, 10000)`,
 ];
 
 // Approvals were removed. Legacy pending_approval rows become pending_check, the approvals table is dropped,
@@ -771,6 +771,38 @@ export const MIGRATIONS: readonly {
       )`,
       `CREATE INDEX IF NOT EXISTS idx_playbook_overrides_lookup
         ON playbook_overrides (customer_id, playbook_name, locale, status)`,
+    ],
+  },
+  {
+    // Organizations created before billing rows were provisioned (e.g. older preview DBs) would fail with "Subscription not found".
+    id: "022_backfill_missing_subscriptions",
+    statements: [
+      `INSERT INTO billing_customers (customer_id, provider, provider_customer_id, created_at)
+        SELECT c.id, 'fake', 'fake_cus_' || substr(replace(c.id, '-', ''), 1, 16), c.created_at
+        FROM customers c
+        WHERE NOT EXISTS (SELECT 1 FROM billing_customers b WHERE b.customer_id = c.id)`,
+      `INSERT INTO subscriptions (id, customer_id, plan_code, status, current_period_end, updated_at)
+        SELECT 'sub_' || c.id, c.id, 'free', 'active', NULL, c.created_at
+        FROM customers c
+        WHERE NOT EXISTS (SELECT 1 FROM subscriptions s WHERE s.customer_id = c.id)`,
+    ],
+  },
+  {
+    // Monthly cap on newly created submission records per organization (UTC calendar month).
+    id: "023_submission_quota",
+    statements: [
+      `ALTER TABLE plans ADD COLUMN max_submissions_per_month INTEGER NOT NULL DEFAULT 0`,
+      `UPDATE plans SET max_submissions_per_month = 1000 WHERE code = 'free'`,
+      `UPDATE plans SET max_submissions_per_month = 5000 WHERE code = 'pro'`,
+      `UPDATE plans SET max_submissions_per_month = 20000 WHERE code = 'team'`,
+    ],
+  },
+  {
+    // Launch pricing. Databases seeded before this migration still hold the earlier $49/$149 prices.
+    id: "024_launch_pricing",
+    statements: [
+      `UPDATE plans SET price_cents = 1900 WHERE code = 'pro'`,
+      `UPDATE plans SET price_cents = 5900 WHERE code = 'team'`,
     ],
   },
 ];

@@ -280,6 +280,7 @@ export interface Plan {
   maxWorkspaces: number;
   maxMembers: number;
   maxResources: number;
+  maxSubmissionsPerMonth: number;
 }
 
 export interface BillingOverview {
@@ -291,7 +292,7 @@ export interface BillingOverview {
     graceUntil: string | null;
     writesBlocked: boolean;
   };
-  usage: { workspaces: number; members: number; resources: number };
+  usage: { workspaces: number; members: number; resources: number; submissionsThisMonth: number };
   billingCustomer: { provider: string; providerCustomerId: string };
   /** Which billing adapter is active for this process. */
   adapter: { mode: "fake" | "stripe_test"; label: BillingLabel; liveKeysIgnored: boolean; waffo: boolean };

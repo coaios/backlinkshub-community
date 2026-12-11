@@ -8,9 +8,18 @@ export function writesBlocked(status: string, graceUntil: string | null, now = D
   return Date.parse(graceUntil) <= now;
 }
 
-export type BillingLabel = "local (fake)" | "Stripe test" | "Waffo test" | "Stripe test + Waffo test";
+export type BillingLabel =
+  | "local (fake)"
+  | "Stripe test"
+  | "Waffo test"
+  | "Waffo live"
+  | "Stripe test + Waffo test"
+  | "Stripe test + Waffo live";
+
+export type WaffoEnvironment = "test" | "prod";
 
 export interface WaffoRuntime {
+  environment: WaffoEnvironment;
   merchantId: string;
   storeId: string;
   privateKey: string;

@@ -17,6 +17,7 @@ import type {
 } from "../domain/types.js";
 import { CAMPAIGN_TYPES, LINK_METHODS, RECIPROCAL_VALUES } from "../domain/types.js";
 import { createUi, enumLabel, LOCALE_SPEC, LOCALES, localizedHref, type Locale, type Ui } from "../i18n/index.js";
+import { SITE_ICON_HREF } from "./brand.js";
 import { esc } from "./escape.js";
 
 export { esc };
@@ -67,7 +68,7 @@ export function layout(options: ShellOptions): string {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
-  <link rel="icon" href="${FAVICON}">
+  <link rel="icon" href="${SITE_ICON_HREF}">
   <title>${esc(options.title)} · Backlinks Hub</title>
   <style>${APP_CSS}</style>
 </head>
@@ -407,6 +408,8 @@ function usageLine(ui: Ui, billing: BillingOverview): string {
     maxMembers: billing.plan.maxMembers,
     resources: billing.usage.resources,
     maxResources: billing.plan.maxResources,
+    submissions: billing.usage.submissionsThisMonth,
+    maxSubmissions: billing.plan.maxSubmissionsPerMonth,
   });
 }
 
@@ -599,37 +602,26 @@ export function playbooksSettings(
 }
 
 export function billingSettings(ui: Ui, billing: BillingOverview, selectedPlan?: "pro" | "team"): string {
-  const stripe = billing.adapter.mode === "stripe_test";
   const waffo = billing.adapter.waffo;
-  const external = stripe || waffo;
-  const onStripe = billing.billingCustomer.provider === "stripe";
+  const external = Boolean(waffo);
   const onWaffo = billing.billingCustomer.provider === "waffo";
-  // A customer with a paid, non-canceled subscription on one provider cannot start checkout on the other.
-  const paidOn = (provider: "stripe" | "waffo") =>
-    billing.billingCustomer.provider === provider && billing.plan.code !== "free" && billing.subscription.status !== "canceled";
+  // A customer with a paid, non-canceled subscription cannot start a new checkout.
+  const paid = billing.plan.code !== "free" && billing.subscription.status !== "canceled";
   const adapterCopy = billing.adapter.liveKeysIgnored
     ? ui.t("settings.billing.live")
-    : external
-      ? [stripe ? ui.t("settings.billing.stripe") : "", waffo ? ui.t("settings.billing.waffo") : ""].filter(Boolean).join(" ")
+    : waffo
+      ? ui.t("settings.billing.waffo")
       : ui.t("settings.billing.local");
   const isCanceled = billing.subscription.status === "canceled";
   const currentCode = billing.plan.code;
   const planButton = (action: string, code: "free" | "pro" | "team", label: string, cls = "") =>
     `<form method="post" action="${action}" class="inline-form">${hiddenCsrf()}<input type="hidden" name="planCode" value="${code}"><button class="${cls}" type="submit">${esc(label)}</button></form>`;
-  const checkoutButtons = (action: string) =>
-    `<div class="actions">${planButton(action, "pro", ui.t("settings.billing.upgradePro"), selectedPlan === "team" ? "secondary" : "")}${planButton(action, "team", ui.t("settings.billing.upgradeTeam"), selectedPlan === "team" ? "" : "secondary")}</div>`;
-  const withProviderHeading = (provider: string, body: string) =>
-    stripe && waffo ? `<p class="muted">${esc(ui.t("settings.billing.payWith", { provider }))}</p>${body}` : body;
-  const checkout = [
-    stripe && !paidOn("waffo") && !paidOn("stripe") ? withProviderHeading("Stripe", checkoutButtons("/app/settings/billing/checkout")) : "",
-    waffo && !paidOn("stripe") && !paidOn("waffo") ? withProviderHeading("Waffo", checkoutButtons("/app/settings/billing/waffo/checkout")) : "",
-  ].join("");
-  const portalForm = (action: string, note: "settings.billing.portalNote" | "settings.billing.waffoPortalNote") =>
-    `<form method="post" action="${action}">${hiddenCsrf()}<button type="submit">${esc(ui.t("settings.billing.portal"))}</button></form><p class="muted">${esc(ui.t(note))}</p>`;
-  const portal = [
-    stripe && onStripe ? portalForm("/app/settings/billing/portal", "settings.billing.portalNote") : "",
-    waffo && onWaffo ? portalForm("/app/settings/billing/waffo/portal", "settings.billing.waffoPortalNote") : "",
-  ].join("");
+  const checkout = waffo && !paid
+    ? `<div class="actions">${planButton("/app/settings/billing/waffo/checkout", "pro", ui.t("settings.billing.upgradePro"), selectedPlan === "team" ? "secondary" : "")}${planButton("/app/settings/billing/waffo/checkout", "team", ui.t("settings.billing.upgradeTeam"), selectedPlan === "team" ? "" : "secondary")}</div>`
+    : "";
+  const portal = waffo && onWaffo
+    ? `<form method="post" action="/app/settings/billing/waffo/portal">${hiddenCsrf()}<button type="submit">${esc(ui.t("settings.billing.portal"))}</button></form><p class="muted">${esc(ui.t("settings.billing.waffoPortalNote"))}</p>`
+    : "";
   const localActions: string[] = [];
   if (!external) {
     if (currentCode === "free" || isCanceled) {
@@ -723,8 +715,6 @@ function activityList(ui: Ui, items: Activity[]): string {
     .join("")}</ul>`;
 }
 
-const FAVICON =
-  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2317382c'/%3E%3Cpath d='M9 23V9h5.2c2.8 0 4.5 1.5 4.5 3.8 0 1.6-.8 2.8-2.2 3.4L20 23h-3.4l-3-6.2H12V23H9zm3-9h2c1.2 0 1.9-.6 1.9-1.5S15.2 11 14 11h-2v3z' fill='%23f4efe6'/%3E%3C/svg%3E";
 
 const APP_CSS = `
 :root {
