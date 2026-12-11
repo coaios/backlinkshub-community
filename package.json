@@ -1,0 +1,34 @@
+{
+  "name": "backlinks-hub",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Self-hosted open-source Community Edition of Backlinks Hub.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "bin": {
+    "hub": "./dist/src/cli.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/src/community-main.js",
+    "migrate": "node dist/src/cli.js migrate",
+    "seed": "node dist/src/cli.js seed",
+    "mcp": "node dist/src/mcp.js",
+    "hub": "node dist/src/cli.js",
+    "test": "npm run build && node --test --test-concurrency=1 dist/test/*.test.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@waffo/pancake-ts": "0.30.0",
+    "pg": "^8.16.3",
+    "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.1",
+    "@types/pg": "^8.15.6",
+    "typescript": "^5.9.3"
+  }
+}
